@@ -45,5 +45,7 @@ sys.modules['langchain_huggingface.embeddings'] = MagicMock()
 sys.modules['langchain_huggingface'].HuggingFaceEmbeddings = MockEmbeddings
 
 sys.modules['langchain_openai'] = MagicMock()
+# monkeypatch が復元できるよう、動的な子モックではなく属性として定義する。
+sys.modules['langchain_openai'].ChatOpenAI = MagicMock()
 sys.modules['langchain_openai.chat_models'] = MagicMock()
 sys.modules['langchain_openai.llms'] = MagicMock()

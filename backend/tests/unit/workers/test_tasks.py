@@ -1,5 +1,5 @@
 from app.workers.tasks import generate_test_suites_task, generate_test_suites_for_endpoints_task
-from unittest.mock import MagicMock, mock_open
+from unittest.mock import MagicMock
 
 def test_generate_test_suites_task_success(monkeypatch):
     """テストスイート生成タスクの正常系テスト"""
@@ -209,6 +209,7 @@ def test_generate_test_suites_for_endpoints_task_success(monkeypatch):
     mock_exec.all.return_value = [mock_endpoint1, mock_endpoint2]
     
     mock_session = MagicMock()
+    mock_session.__enter__.return_value = mock_session
     mock_session.exec.return_value = mock_exec
     
     # Sessionクラスをモック化
@@ -261,6 +262,7 @@ def test_generate_test_suites_for_endpoints_task_service_not_found(monkeypatch):
     mock_exec.first.return_value = None
     
     mock_session = MagicMock()
+    mock_session.__enter__.return_value = mock_session
     mock_session.exec.return_value = mock_exec
     
     # Sessionクラスをモック化
@@ -271,8 +273,8 @@ def test_generate_test_suites_for_endpoints_task_service_not_found(monkeypatch):
 
     # 検証
     assert result["status"] == "error"
-    # エラーメッセージはファイルシステムのエラーを含む可能性があるため、部分一致で確認
-    assert "No such file or directory" in result["message"] or "Service not found" in result["message"]
+    assert result["message"] == "Service not found"
+    mock_session.exec.assert_called_once()
 
 def test_generate_test_suites_for_endpoints_task_no_endpoints(monkeypatch):
     """エンドポイントが存在しない場合のテスト"""
@@ -285,19 +287,22 @@ def test_generate_test_suites_for_endpoints_task_no_endpoints(monkeypatch):
     mock_exec2.all.return_value = []
 
     mock_session = MagicMock()
+    mock_session.__enter__.return_value = mock_session
     mock_session.exec.side_effect = [mock_exec1, mock_exec2]
 
     monkeypatch.setattr("app.workers.tasks.Session", lambda engine: mock_session)
-    monkeypatch.setattr("os.listdir", lambda path: ["test.json"])
-    monkeypatch.setattr("app.services.schema.path_manager.exists", lambda path: True)
-
-    dummy_content = '{"openapi": "3.0.0", "info": {"title": "Mock API", "version": "1.0.0"}, "paths": {}}'
-    monkeypatch.setattr("builtins.open", mock_open(read_data=dummy_content))
+    mock_get_schema = MagicMock()
+    monkeypatch.setattr("app.workers.tasks.get_schema_content", mock_get_schema)
+    mock_generator = MagicMock()
+    monkeypatch.setattr("app.workers.tasks.EndpointChainGenerator", mock_generator)
 
     result = generate_test_suites_for_endpoints_task(1, ["non_existent_endpoint"])
 
     assert result["status"] == "warning"
     assert result["message"] == "No test suites were generated for the selected endpoints."
+    assert mock_session.exec.call_count == 2
+    mock_get_schema.assert_not_called()
+    mock_generator.assert_not_called()
 
 def test_generate_test_suites_for_endpoints_task_no_schema_files(monkeypatch):
     """スキーマファイルが存在しない場合のテスト"""
@@ -319,6 +324,7 @@ def test_generate_test_suites_for_endpoints_task_no_schema_files(monkeypatch):
     mock_exec2.all.return_value = [mock_endpoint]
     
     mock_session = MagicMock()
+    mock_session.__enter__.return_value = mock_session
     mock_session.exec.side_effect = [mock_exec1, mock_exec2]
     
     # Sessionクラスをモック化
@@ -354,6 +360,7 @@ def test_generate_test_suites_for_endpoints_task_with_error_types(monkeypatch):
     mock_exec2.all.return_value = [mock_endpoint]
     
     mock_session = MagicMock()
+    mock_session.__enter__.return_value = mock_session
     mock_session.exec.side_effect = [mock_exec1, mock_exec2]
     
     # Sessionクラスをモック化
